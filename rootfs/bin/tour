@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+echo "1. The kernel manages hardware, memory and processes."
+uname -srmo
+echo "2. These packages supplied the kernel and shell tools."
+cat /etc/packages
+echo "3. Linux publishes live memory statistics in /proc/meminfo."
+head -n 3 /proc/meminfo
+echo "4. Look for PID 1, the startup script /init."
+ps
+echo "Try: cat /init   or   ls /sys/class   or   cat /proc/uptime"
