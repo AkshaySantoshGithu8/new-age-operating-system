@@ -93,7 +93,9 @@ static int ready(unsigned mask) {
     }
     return 0;
 }
+static unsigned reads, writes;
 static int transfer(int write) {
+    if (write) writes++; else reads++;
     out(0x1f6, 0xf0);
     for (int i = 0; i < 4; ++i) in(0x3f6);
     if (!ready(0x40)) return 0;
@@ -133,9 +135,24 @@ static int copy(char *dest, const char *src, unsigned size) {
     }
     return 0;
 }
+static void number(unsigned n) {
+    if (n >= 10) number(n / 10);
+    put('0' + n % 10);
+}
+static void inspect(void) {
+    unsigned pages = 0;
+    for (unsigned bits = used; bits; bits >>= 1) pages += bits & 1;
+    print("PS/2 -> keyboard task -> queue -> terminal task\n");
+    print("Keys consumed: "); number(head);
+    print("   Queued: "); number(tail-head);
+    print("\nPages in use: "); number(pages);
+    print("/32 (4096 bytes each)\nIDE requests: reads="); number(reads);
+    print(" writes="); number(writes); put('\n');
+}
 static void command(char *line) {
     char *name = split(line), *text = split(name);
-    if (same(line, "help")) print("clear ls read NAME write NAME TEXT off\n");
+    if (same(line, "help")) print("inspect clear ls read NAME write NAME TEXT off\n");
+    else if (same(line, "inspect")) inspect();
     else if (same(line, "clear")) clear();
     else if (same(line, "off")) __asm__ volatile("outw %0,%w1" :: "a"((u16)0x2000), "d"(0x604));
     else if (!transfer(0)) print("Disk error\n");

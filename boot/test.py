@@ -47,5 +47,20 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         type_keys('read note\n')
         wait('read note\nhello\n')
         assert disk.read_bytes()[:17] == b'note' + bytes(8) + b'hello'
+        type_keys('inspect\n')
+        wait('IDE requests: reads=3 writes=1')
+        type_keys('off\n')
+        assert vm.wait(timeout=5) == 0
+        log.write_text('')
+        with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True) as reboot:
+            try:
+                vm = reboot
+                wait('Type help')
+                type_keys('read note\n')
+                wait('read note\nhello\n')
+                print('PASS reboot persistence')
+            finally:
+                reboot.terminate()
     finally:
         vm.terminate()
