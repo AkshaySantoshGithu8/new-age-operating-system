@@ -42,5 +42,10 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         wait('Page reuse OK')
         wait('Tasks: keyboard terminal')
         wait('Disk ready')
+        type_keys('\bwrite note hello\n')
+        wait('Saved')
+        type_keys('read note\n')
+        wait('read note\nhello\n')
+        assert disk.read_bytes()[:17] == b'note' + bytes(8) + b'hello'
     finally:
         vm.terminate()

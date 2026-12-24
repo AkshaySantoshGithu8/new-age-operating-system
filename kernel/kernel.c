@@ -70,8 +70,9 @@ static void keyboard(void) {
     char c = key();
     if (c && tail - head < sizeof queue) queue[tail++ % sizeof queue] = c;
 }
+static void consume(char c);
 static void terminal(void) {
-    if (head != tail) put(queue[head++ % sizeof queue]);
+    if (head != tail) consume(queue[head++ % sizeof queue]);
 }
 static void schedule(void) {
     static void (*const tasks[])(void) = {keyboard, terminal};
@@ -116,6 +117,66 @@ static int transfer(int write) {
     return 1;
 }
 
+static int same(const char *a, const char *b) {
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+static char *split(char *s) {
+    while (*s && *s != ' ') s++;
+    if (*s) *s++ = 0;
+    return s;
+}
+static int copy(char *dest, const char *src, unsigned size) {
+    for (unsigned i = 0; i < size; i++) {
+        dest[i] = src[i];
+        if (!src[i]) return 1;
+    }
+    return 0;
+}
+static void command(char *line) {
+    char *name = split(line), *text = split(name);
+    if (same(line, "help")) print("clear ls read NAME write NAME TEXT off\n");
+    else if (same(line, "clear")) clear();
+    else if (same(line, "off")) __asm__ volatile("outw %0,%w1" :: "a"((u16)0x2000), "d"(0x604));
+    else if (!transfer(0)) print("Disk error\n");
+    else if (same(line, "ls")) {
+        for (unsigned i = 0; i < 8; i++)
+            if (*volume.files[i].name) { print(volume.files[i].name); put('\n'); }
+    } else if (*name && (same(line,"read") || same(line,"write"))) {
+        struct file *found = 0, *empty = 0;
+        for (unsigned i = 0; i < 8; i++) {
+            struct file *f = &volume.files[i];
+            if (!*f->name && !empty) empty = f;
+            if (same(name,f->name)) found = f;
+        }
+        if (same(line,"read")) {
+            print(found ? found->text : "Missing file"); put('\n');
+        } else {
+            struct file *f = found ? found : empty;
+            if (!f) print("Disk full\n");
+            else if (!copy(f->name,name,12) || !copy(f->text,text,52)) print("Too long\n");
+            else print(transfer(1) ? "Saved\n" : "Write failed\n");
+        }
+    } else print("Try help\n");
+}
+static void consume(char c) {
+    static char *line;
+    static unsigned length;
+    if (!line) line = (char *)allocate();
+    if (c == '\n') {
+        put(c);
+        line[length] = 0;
+        if (length) command(line);
+        length = 0;
+        print("> ");
+    } else if (c == '\b') {
+        if (length) { length--; put(c); }
+    } else if (length < 100) {
+        line[length++] = c;
+        put(c);
+    }
+}
+
 __attribute__((section(".entry")))
 void start(void) {
     extern u8 bss_start[], bss_end[];
@@ -130,6 +191,7 @@ void start(void) {
     release(again);
     print("Tasks: keyboard terminal\n");
     print(transfer(0) ? "Disk ready\n" : "Disk unavailable\n");
+    print("Type help\n> ");
     for (;;) {
         schedule();
     }
