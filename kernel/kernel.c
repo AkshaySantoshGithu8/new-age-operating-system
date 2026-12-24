@@ -80,6 +80,42 @@ static void schedule(void) {
     next = (next + 1) % 2;
 }
 
+// One sector on the primary IDE slave. Eight fixed-size text files.
+struct file { char name[12], text[52]; };
+static union { struct file files[8]; u16 words[256]; } volume;
+static int ready(unsigned mask) {
+    for (unsigned n = 0; n < 100000; n++) {
+        u8 s = in(0x1f7);
+        if (s & 0x80) continue;
+        if (s & 0x21) return 0;
+        if ((s & mask) == mask) return 1;
+    }
+    return 0;
+}
+static int transfer(int write) {
+    out(0x1f6, 0xf0);
+    for (int i = 0; i < 4; ++i) in(0x3f6);
+    if (!ready(0x40)) return 0;
+    out(0x1f2, 1);
+    out(0x1f3, 0); out(0x1f4, 0); out(0x1f5, 0);
+    out(0x1f7, write ? 0x30 : 0x20);
+    if (!ready(8)) return 0;
+    for (unsigned i = 0; i < 256; i++) {
+        if (write) __asm__ volatile("outw %0,%w1" :: "a"(volume.words[i]), "d"(0x1f0));
+        else __asm__ volatile("inw %w1,%0" : "=a"(volume.words[i]) : "d"(0x1f0));
+    }
+    if (write) {
+        if (!ready(0x40)) return 0;
+        out(0x1f7, 0xe7);
+        return ready(0x40);
+    }
+    for (unsigned i = 0; i < 8; i++) {
+        volume.files[i].name[11] = 0;
+        volume.files[i].text[51] = 0;
+    }
+    return 1;
+}
+
 __attribute__((section(".entry")))
 void start(void) {
     extern u8 bss_start[], bss_end[];
@@ -93,6 +129,7 @@ void start(void) {
     if (first == again && !again[0]) print("Page reuse OK\n");
     release(again);
     print("Tasks: keyboard terminal\n");
+    print(transfer(0) ? "Disk ready\n" : "Disk unavailable\n");
     for (;;) {
         schedule();
     }

@@ -14,6 +14,7 @@ vm=(qemu-system-x86_64 -m 32M -nic none -no-reboot -drive file=build/new-age.img
 case ${1:-run} in
   build) ;;
   test) python3 boot/test.py "${vm[@]}" ;;
-  run) "${vm[@]}" -display curses ;;
+  run) [[ -e build/data.img ]] || truncate -s 1M build/data.img
+       "${vm[@]}" -drive file=build/data.img,format=raw,if=ide,index=1 -display curses ;;
   *) exit 2 ;;
 esac

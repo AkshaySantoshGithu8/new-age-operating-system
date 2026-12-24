@@ -6,6 +6,9 @@ scratch = tempfile.TemporaryDirectory(dir='/tmp')
 log = Path(scratch.name) / 'debug.log'
 sys.argv[-1] = 'file:' + str(log)
 log.write_text('')
+disk = Path(scratch.name) / 'disk.img'
+disk.write_bytes(bytes(1024 * 1024))
+sys.argv.extend(['-drive', f'file={disk},format=raw,if=ide,index=1'])
 with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
                       stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True) as vm:
     def wait(message):
@@ -38,5 +41,6 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         wait('hi\b')
         wait('Page reuse OK')
         wait('Tasks: keyboard terminal')
+        wait('Disk ready')
     finally:
         vm.terminate()
