@@ -3,7 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
 nasm -f bin boot/boot.asm -o build/boot.bin
-printf '\xf4' > build/kernel.bin
+gcc -std=c11 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector \
+    -mno-red-zone -mgeneral-regs-only -c kernel/kernel.c -o build/kernel.o
+ld -T linker.ld -o build/kernel.elf build/kernel.o
+objcopy -O binary build/kernel.elf build/kernel.bin
 test "$(stat -c %s build/kernel.bin)" -le 32768
 cat build/boot.bin build/kernel.bin > build/new-age.img
 truncate -s 1M build/new-age.img
