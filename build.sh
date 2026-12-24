@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-nasm -f bin boot/boot.asm -o build/boot.bin
+flags=()
+case ${1:-run} in desktop|test-desktop) flags+=(-DDESKTOP) ;; esac
+nasm "${flags[@]}" -f bin boot/boot.asm -o build/boot.bin
 gcc -std=c11 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector \
     -mno-red-zone -mgeneral-regs-only -c kernel/kernel.c -o build/kernel.o
 ld -T linker.ld -o build/kernel.elf build/kernel.o
@@ -14,7 +16,8 @@ vm=(qemu-system-x86_64 -m 32M -nic none -no-reboot -drive file=build/new-age.img
 case ${1:-run} in
   build) ;;
   test) python3 boot/test.py "${vm[@]}" ;;
-  run) [[ -e build/data.img ]] || truncate -s 1M build/data.img
-       "${vm[@]}" -drive file=build/data.img,format=raw,if=ide,index=1 -display curses ;;
+  test-desktop) python3 boot/desktop.py "${vm[@]}" ;;
+  run|desktop) [[ -e build/data.img ]] || truncate -s 1M build/data.img
+       "${vm[@]}" -drive file=build/data.img,format=raw,if=ide,index=1 -display gtk ;;
   *) exit 2 ;;
 esac

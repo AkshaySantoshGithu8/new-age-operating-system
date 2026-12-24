@@ -177,6 +177,8 @@ static void consume(char c) {
     }
 }
 
+#include "desktop.h"
+
 __attribute__((section(".entry")))
 void start(void) {
     extern u8 bss_start[], bss_end[];
@@ -191,6 +193,7 @@ void start(void) {
     release(again);
     print("Tasks: keyboard terminal\n");
     print(transfer(0) ? "Disk ready\n" : "Disk unavailable\n");
+    if (*(volatile u8 *)0x4000) desktop();
     print("Type help\n> ");
     for (;;) {
         schedule();

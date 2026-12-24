@@ -12,6 +12,28 @@ org 0x7c00
     mov ah, 0x42
     int 0x13
     jc failure
+%ifdef DESKTOP
+    mov ax, 0x13
+    int 0x10
+    ; Copy the firmware 8x8 font before leaving real mode.
+    mov ax, 0x1130
+    mov bh, 3
+    int 0x10
+    push ds
+    push es
+    pop ds
+    xor ax, ax
+    mov es, ax
+    mov si, bp
+    mov di, 0x5000
+    mov cx, 2048
+    cld
+    rep movsb
+    pop ds
+    mov byte [0x4000], 1
+%else
+    mov byte [0x4000], 0
+%endif
     cli
     in al, 0x92
     or al, 2
