@@ -37,5 +37,6 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         type_keys('hi\b')
         wait('hi\b')
         wait('Page reuse OK')
+        wait('Tasks: keyboard terminal')
     finally:
         vm.terminate()

@@ -63,6 +63,23 @@ static void release(u8 *page) {
         used &= ~(1u << (offset / 4096));
 }
 
+// Each task does one small unit of work and returns voluntarily.
+static char queue[64];
+static unsigned head, tail;
+static void keyboard(void) {
+    char c = key();
+    if (c && tail - head < sizeof queue) queue[tail++ % sizeof queue] = c;
+}
+static void terminal(void) {
+    if (head != tail) put(queue[head++ % sizeof queue]);
+}
+static void schedule(void) {
+    static void (*const tasks[])(void) = {keyboard, terminal};
+    static unsigned next;
+    tasks[next]();
+    next = (next + 1) % 2;
+}
+
 __attribute__((section(".entry")))
 void start(void) {
     extern u8 bss_start[], bss_end[];
@@ -75,8 +92,8 @@ void start(void) {
     u8 *again = allocate();
     if (first == again && !again[0]) print("Page reuse OK\n");
     release(again);
+    print("Tasks: keyboard terminal\n");
     for (;;) {
-        char c = key();
-        if (c) put(c);
+        schedule();
     }
 }
