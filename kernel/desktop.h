@@ -44,18 +44,14 @@ static void desktop(void) {
     int x = 60, y = 55;
     unsigned selected = 0, count = 0;
     u8 packet[3];
-    out(0x64,0xa8); // Enable the PS/2 auxiliary port.
-    out(0x64,0xd4);
-    out(0x60,0xf4); // Start mouse reports.
     draw(0);
     box(x,y,4,4,12);
     out(0xe9,'1');
     for (;;) {
-        u8 status = in(0x64);
-        if (!(status & 1)) continue;
-        if (status & 32) {
-            u8 b = in(0x60);
-            if (!count && (b == 0xfa || !(b & 8))) continue;
+        struct input event = next_input();
+        if (event.mouse) {
+            u8 b = event.byte;
+            if (!count && !(b & 8)) continue;
             packet[count++] = b;
             if (count < 3) continue;
             count = 0;
@@ -64,7 +60,7 @@ static void desktop(void) {
             if ((packet[0] & 1) && x >= 16 && x < 124 && y >= 48 && y < 168)
                 selected = (y-48)/15;
         } else {
-            char c = key();
+            char c = key(event.byte);
             if (c == 'q') command("off");
             if (c < '1' || c > '8') continue;
             selected = c-'1';

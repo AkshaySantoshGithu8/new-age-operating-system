@@ -32,16 +32,15 @@ static inline u8 in(unsigned port) {
     __asm__ volatile("inb %w1,%0" : "=a"(value) : "Nd"(port));
     return value;
 }
-// Poll the PS/2 controller for set 1 key presses.
-static char key(void) {
+#include "interrupts.h"
+
+static char key(u8 code) {
     static const char keys[128] = {
         [2]='1','2','3','4','5','6','7','8','9','0','-','=','\b',
         [16]='q','w','e','r','t','y','u','i','o','p',
         [28]='\n',[30]='a','s','d','f','g','h','j','k','l',
         [44]='z','x','c','v','b','n','m',',','.','/',[57]=' '
     };
-    if (!(in(0x64) & 1)) return 0;
-    u8 code = in(0x60);
     return code < 128 ? keys[code] : 0;
 }
 
@@ -67,7 +66,8 @@ static void release(u8 *page) {
 static char queue[64];
 static unsigned head, tail;
 static void keyboard(void) {
-    char c = key();
+    struct input event = next_input();
+    char c = key(event.byte);
     if (c && tail - head < sizeof queue) queue[tail++ % sizeof queue] = c;
 }
 static void consume(char c);
@@ -142,7 +142,10 @@ static void number(unsigned n) {
 static void inspect(void) {
     unsigned pages = 0;
     for (unsigned bits = used; bits; bits >>= 1) pages += bits & 1;
-    print("PS/2 -> keyboard task -> queue -> terminal task\n");
+    print("IRQ1 -> keyboard task -> queue -> terminal task\n");
+    print("Keyboard IRQs: "); number(keyboard_irqs);
+    print("   Idle halts: "); number(sleeps);
+    print("   Dropped bytes: "); number(dropped); put('\n');
     print("Keys consumed: "); number(head);
     print("   Queued: "); number(tail-head);
     print("\nPages in use: "); number(pages);
@@ -210,7 +213,9 @@ void start(void) {
     release(again);
     print("Tasks: keyboard terminal\n");
     print(transfer(0) ? "Disk ready\n" : "Disk unavailable\n");
-    if (*(volatile u8 *)0x4000) desktop();
+    int graphics = *(volatile u8 *)0x4000;
+    interrupts(graphics);
+    if (graphics) desktop();
     print("Type help\n> ");
     for (;;) {
         schedule();
