@@ -34,5 +34,7 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         data = video.read_bytes()
         assert data[63*320+16] == 1 and data[48*320+16] == 7
         print('PASS graphical selection')
+        monitor('mouse_button 1')
+        wait('Disk ready\n121')
     finally:
         vm.terminate()

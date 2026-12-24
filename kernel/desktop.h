@@ -35,13 +35,42 @@ static void draw(unsigned selected) {
         label(136+i%20*8,82+i/20*12,c,0);
     }
     label(12,182,"1-8 Select    Q Power off",15);
-    out(0xe9,'1'+selected);
+
+}
+static int clamp(int n, int max) {
+    return n < 0 ? 0 : n > max ? max : n;
 }
 static void desktop(void) {
+    int x = 60, y = 55;
+    unsigned selected = 0, count = 0;
+    u8 packet[3];
+    out(0x64,0xa8); // Enable the PS/2 auxiliary port.
+    out(0x64,0xd4);
+    out(0x60,0xf4); // Start mouse reports.
     draw(0);
+    box(x,y,4,4,12);
+    out(0xe9,'1');
     for (;;) {
-        char c = key();
-        if (c >= '1' && c <= '8') draw(c-'1');
-        if (c == 'q') command("off");
+        u8 status = in(0x64);
+        if (!(status & 1)) continue;
+        if (status & 32) {
+            u8 b = in(0x60);
+            if (!count && (b == 0xfa || !(b & 8))) continue;
+            packet[count++] = b;
+            if (count < 3) continue;
+            count = 0;
+            x = clamp(x + (signed char)packet[1],316);
+            y = clamp(y - (signed char)packet[2],196);
+            if ((packet[0] & 1) && x >= 16 && x < 124 && y >= 48 && y < 168)
+                selected = (y-48)/15;
+        } else {
+            char c = key();
+            if (c == 'q') command("off");
+            if (c < '1' || c > '8') continue;
+            selected = c-'1';
+        }
+        draw(selected);
+        box(x,y,4,4,12);
+        out(0xe9,'1'+selected);
     }
 }
