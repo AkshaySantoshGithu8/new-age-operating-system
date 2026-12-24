@@ -17,5 +17,17 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         raise RuntimeError(log.read_text())
     try:
         wait('LWelcome to New Age OS\nKernel initialized successfully.')
+        def monitor(command):
+            print(command, file=vm.stdin, flush=True)
+        video = Path(scratch.name) / 'video'
+        monitor(f'pmemsave 0xb8000 320 "{video}"')
+        for _ in range(60):
+            if video.exists() and video.stat().st_size == 320:
+                break
+            time.sleep(.05)
+        cells = video.read_bytes()[::2]
+        assert cells.startswith(b'Welcome to New Age OS')
+        assert cells[80:].startswith(b'Kernel initialized successfully.')
+        print('PASS VGA text')
     finally:
         vm.terminate()
