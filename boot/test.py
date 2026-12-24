@@ -36,5 +36,6 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
                 time.sleep(.06)
         type_keys('hi\b')
         wait('hi\b')
+        wait('Page reuse OK')
     finally:
         vm.terminate()

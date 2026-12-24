@@ -45,12 +45,36 @@ static char key(void) {
     return code < 128 ? keys[code] : 0;
 }
 
+// Reserve 32 pages within the identity-mapped 1-2 MiB region.
+static unsigned used;
+static u8 *allocate(void) {
+    for (unsigned i = 0; i < 32; i++) {
+        if (used & (1u << i)) continue;
+        used |= 1u << i;
+        u8 *page = (u8 *)(0x100000ul + i * 4096);
+        for (unsigned j = 0; j < 4096; j++) page[j] = 0;
+        return page;
+    }
+    return 0;
+}
+static void release(u8 *page) {
+    unsigned long offset = (unsigned long)page - 0x100000;
+    if (offset < 32 * 4096 && !(offset % 4096))
+        used &= ~(1u << (offset / 4096));
+}
+
 __attribute__((section(".entry")))
 void start(void) {
     extern u8 bss_start[], bss_end[];
     for (volatile u8 *p = bss_start; p < bss_end; ++p) *p = 0;
     clear();
     print("Welcome to New Age OS\nKernel initialized successfully.\n");
+    u8 *first = allocate();
+    first[0] = 42;
+    release(first);
+    u8 *again = allocate();
+    if (first == again && !again[0]) print("Page reuse OK\n");
+    release(again);
     for (;;) {
         char c = key();
         if (c) put(c);
