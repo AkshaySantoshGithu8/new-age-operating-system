@@ -37,12 +37,23 @@ The shell and viewer share **build/data.img**. Keep a backup outside build befor
 | Boot | [boot.asm](boot/boot.asm) | QEMU's BIOS starts our sector. It reads 64 sectors, sets up a 2 MiB identity mapping, switches to 64-bit mode and calls the kernel. Desktop mode also copies the BIOS font. |
 | Start | [kernel.c](kernel/kernel.c), start | Zero uninitialized globals, clear VGA text memory, print the greeting and test page reuse. |
 | Memory | allocate and release | A 32-bit bitmap records which of 32 fixed 4 KiB pages are in use. The shell uses one for its input line. |
-| Input | key, keyboard, schedule and terminal | Poll PS/2 scan codes, queue characters and alternate between two functions. They share one stack and return voluntarily. |
+| Input | key, keyboard, schedule and terminal | Wait for queued IRQ bytes, decode scan codes and alternate between two functions. They share one stack and return voluntarily. |
 | Storage | transfer and command | Read or write a 512-byte IDE sector containing eight fixed records. There are no directories or crash recovery. |
 | Shell | consume and command | Collect a line, separate words and run built-in commands. Try inspect before and after reading a file to see disk requests change. |
 | Graphics | [desktop.h](kernel/desktop.h) | Draw a 320 by 200 pixel file viewer and handle mouse packets and key presses. This mode runs its own input loop. |
 
-This is an educational prototype for QEMU. Interrupts stay disabled after startup. It has no preemptive scheduling, process isolation, executable loader, general window manager or support for arbitrary PCs. A kernel fault can stop the VM. The BIOS, compiler, firmware font and emulator are existing tools and components.
+This is an educational prototype for QEMU. Only keyboard and desktop mouse interrupts are enabled. It has no preemptive scheduling, process isolation, executable loader, general window manager or support for arbitrary PCs. A kernel fault can stop the VM. The BIOS, compiler, firmware font and emulator are existing tools and components.
+
+## How an input wakes the CPU
+
+Start in [interrupts.h](kernel/interrupts.h). The bootloader leaves hardware interrupts disabled. The kernel sets up the interrupt descriptor table (IDT), remaps the two programmable interrupt controllers (PICs), configures PS/2 and enables interrupts with `sti`.
+
+1. With an empty input queue, `next_input` executes `sti; hlt`. The CPU can sleep until an interrupt arrives. Checking the queue with interrupts disabled and keeping these instructions together prevents a missed wakeup.
+2. A key generates IRQ1 (vector 33). In desktop mode the mouse generates IRQ12 (vector 44). Each handler reads a byte from the shared controller, stores it with its device tag in a 256-entry queue and acknowledges the PIC.
+3. The interrupted code resumes. The shell decodes key presses. The desktop also collects mouse bytes into three-byte reports before updating the cursor and selection.
+4. Run `inspect` in the shell to see keyboard IRQs, idle halts and dropped bytes. A single keystroke can produce both press and release interrupts. If the queue fills, new bytes are dropped.
+
+This single-CPU design still uses bounded polling during controller setup and disk transfers. Timer interrupts, CPU exception recovery and preemptive scheduling remain future work.
 
 ## Build and test
 

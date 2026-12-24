@@ -1,3 +1,4 @@
+import re
 import subprocess, sys, time
 from pathlib import Path
 
@@ -49,6 +50,9 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         assert disk.read_bytes()[:17] == b'note' + bytes(8) + b'hello'
         type_keys('inspect\n')
         wait('IDE requests: reads=3 writes=1')
+        assert re.search(r'Keyboard IRQs: [1-9]\d*   Idle halts: [1-9]\d*   Dropped bytes: 0',
+                         log.read_text())
+        print('PASS shell IRQs and idle halts')
         type_keys('off\n')
         assert vm.wait(timeout=5) == 0
         log.write_text('')
