@@ -29,5 +29,12 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         assert cells.startswith(b'Welcome to New Age OS')
         assert cells[80:].startswith(b'Kernel initialized successfully.')
         print('PASS VGA text')
+        def type_keys(text):
+            for ch in text:
+                name = {' ': 'spc', '\n': 'ret', '\b': 'backspace'}.get(ch, ch)
+                monitor(f'sendkey {name} 15')
+                time.sleep(.06)
+        type_keys('hi\b')
+        wait('hi\b')
     finally:
         vm.terminate()
