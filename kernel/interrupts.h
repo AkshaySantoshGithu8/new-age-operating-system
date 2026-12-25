@@ -32,11 +32,7 @@ static void capture(void) {
 struct frame;
 enum { TICK_HZ = 100 };
 static volatile unsigned long ticks;
-__attribute__((interrupt)) static void timer_irq(struct frame *unused) {
-    (void)unused;
-    ticks++;
-    out(0x20, 0x20);
-}
+#include "scheduler.h"
 __attribute__((interrupt)) static void keyboard_irq(struct frame *unused) {
     (void)unused;
     keyboard_irqs++;

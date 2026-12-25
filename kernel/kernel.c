@@ -154,8 +154,18 @@ static void inspect(void) {
 }
 static void command(char *line) {
     char *name = split(line), *text = split(name);
-    if (same(line, "help")) print("uptime inspect clear ls read NAME write NAME TEXT off\n");
-    else if (same(line, "uptime")) {
+    if (same(line, "help")) print("bench tasks uptime inspect clear ls read NAME write NAME TEXT off\n");
+    else if (same(line, "bench")) {
+        print(benchmark() ? "Started two workers for 3 seconds\n" : "Already running\n");
+    } else if (same(line, "tasks")) {
+        print(running ? "Workers running" : "Workers idle");
+        print("   Switches: "); number(switches); put('\n');
+        for (unsigned id = 1; id < TASKS; id++) {
+            print("Worker "); number(id);
+            print("   Slices: "); number(slices[id]);
+            print("   Iterations: "); number(iterations[id]); put('\n');
+        }
+    } else if (same(line, "uptime")) {
         unsigned long now = ticks;
         print("Uptime: "); number(now / TICK_HZ);
         print(" s   Ticks: "); number(now); put('\n');

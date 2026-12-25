@@ -58,6 +58,18 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         samples = re.findall(r'Ticks: (\d+)', log.read_text())
         assert len(samples) == 2 and int(samples[1]) > int(samples[0]) > 0
         print('PASS timer advances', samples)
+        type_keys('bench\ntasks\n')
+        wait('Workers running')
+        type_keys('bench\n')
+        wait('Already running')
+        time.sleep(3)
+        type_keys('tasks\n')
+        wait('Workers idle')
+        reports = re.findall(r'Worker (\d)   Slices: (\d+)   Iterations: (\d+)', log.read_text())
+        assert len(reports) == 4, reports
+        for before, after in zip(reports[:2], reports[2:]):
+            assert int(after[1]) == 100 and int(after[2]) > int(before[2]) > 0, reports
+        print('PASS preemptive scheduling', reports)
         type_keys('off\n')
         assert vm.wait(timeout=5) == 0
         log.write_text('')
