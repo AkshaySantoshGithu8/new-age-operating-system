@@ -53,6 +53,11 @@ with subprocess.Popen(sys.argv[1:] + ['-display','none','-monitor','stdio'],
         assert re.search(r'Keyboard IRQs: [1-9]\d*   Idle halts: [1-9]\d*   Dropped bytes: 0',
                          log.read_text())
         print('PASS shell IRQs and idle halts')
+        for _ in range(2):
+            type_keys('uptime\n')
+        samples = re.findall(r'Ticks: (\d+)', log.read_text())
+        assert len(samples) == 2 and int(samples[1]) > int(samples[0]) > 0
+        print('PASS timer advances', samples)
         type_keys('off\n')
         assert vm.wait(timeout=5) == 0
         log.write_text('')

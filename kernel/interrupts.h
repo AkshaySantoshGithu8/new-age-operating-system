@@ -30,6 +30,13 @@ static void capture(void) {
 }
 
 struct frame;
+enum { TICK_HZ = 100 };
+static volatile unsigned long ticks;
+__attribute__((interrupt)) static void timer_irq(struct frame *unused) {
+    (void)unused;
+    ticks++;
+    out(0x20, 0x20);
+}
 __attribute__((interrupt)) static void keyboard_irq(struct frame *unused) {
     (void)unused;
     keyboard_irqs++;
@@ -62,6 +69,7 @@ static u8 response(void) {
     return 0;
 }
 static void interrupts(int mouse) {
+    install_gate(32, (unsigned long)timer_irq);
     install_gate(33, (unsigned long)keyboard_irq);
     install_gate(44, (unsigned long)mouse_irq);
     const struct { u16 limit; unsigned long base; } __attribute__((packed))
@@ -90,7 +98,12 @@ static void interrupts(int mouse) {
     }
     send(0x64, 0xae);
     out(0xa1, mouse ? 0xef : 0xff);
-    out(0x21, mouse ? 0xf9 : 0xfd);
+    // PIT channel 0, periodic rate generator, low byte first.
+    const u16 divisor = (1193182 + TICK_HZ / 2) / TICK_HZ;
+    out(0x43, 0x34);
+    out(0x40, divisor & 255);
+    out(0x40, divisor >> 8);
+    out(0x21, mouse ? 0xf8 : 0xfc);
     __asm__ volatile("sti" ::: "memory");
 }
 

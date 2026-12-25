@@ -135,7 +135,7 @@ static int copy(char *dest, const char *src, unsigned size) {
     }
     return 0;
 }
-static void number(unsigned n) {
+static void number(unsigned long n) {
     if (n >= 10) number(n / 10);
     put('0' + n % 10);
 }
@@ -154,7 +154,12 @@ static void inspect(void) {
 }
 static void command(char *line) {
     char *name = split(line), *text = split(name);
-    if (same(line, "help")) print("inspect clear ls read NAME write NAME TEXT off\n");
+    if (same(line, "help")) print("uptime inspect clear ls read NAME write NAME TEXT off\n");
+    else if (same(line, "uptime")) {
+        unsigned long now = ticks;
+        print("Uptime: "); number(now / TICK_HZ);
+        print(" s   Ticks: "); number(now); put('\n');
+    }
     else if (same(line, "inspect")) inspect();
     else if (same(line, "clear")) clear();
     else if (same(line, "off")) __asm__ volatile("outw %0,%w1" :: "a"((u16)0x2000), "d"(0x604));
