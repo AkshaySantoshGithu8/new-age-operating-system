@@ -42,7 +42,7 @@ The shell and viewer share **build/data.img**. Keep a backup outside build befor
 | Shell | consume and command | Collect a line, separate words and run built-in commands. Try inspect before and after reading a file to see disk requests change. |
 | Graphics | [desktop.h](kernel/desktop.h) | Draw a 320 by 200 pixel file viewer and handle mouse packets and key presses. This mode runs its own input loop. |
 
-This is an educational prototype for QEMU. Only keyboard and desktop mouse interrupts are enabled. It has no preemptive scheduling, process isolation, executable loader, general window manager or support for arbitrary PCs. A kernel fault can stop the VM. The BIOS, compiler, firmware font and emulator are existing tools and components.
+This is an educational prototype for QEMU. Timer and keyboard interrupts are enabled in both modes, with mouse interrupts in the desktop. It has no process isolation, executable loader, general window manager or support for arbitrary PCs. A kernel fault can stop the VM. The BIOS, compiler, firmware font and emulator are existing tools and components.
 
 ## How an input wakes the CPU
 
@@ -53,7 +53,17 @@ Start in [interrupts.h](kernel/interrupts.h). The bootloader leaves hardware int
 3. The interrupted code resumes. The shell decodes key presses. The desktop also collects mouse bytes into three-byte reports before updating the cursor and selection.
 4. Run `inspect` in the shell to see keyboard IRQs, idle halts and dropped bytes. A single keystroke can produce both press and release interrupts. If the queue fills, new bytes are dropped.
 
-This single-CPU design still uses bounded polling during controller setup and disk transfers. Timer interrupts, CPU exception recovery and preemptive scheduling remain future work.
+This single-CPU design still uses bounded polling during controller setup and disk transfers. CPU exception recovery remains future work.
+
+## Watch the timer switch tasks
+
+In the shell, run `uptime`, then `bench`. Type `tasks` within three seconds and again after the workers stop. Each worker gets 100 slices over 300 timer ticks. Iteration counts depend on the host. Running `bench` again during a run leaves the current workers alone.
+
+- [interrupts.h](kernel/interrupts.h) programs the PC interval timer to raise IRQ0 about 100 times per second. The idle CPU still halts between events, but now wakes every 10 ms even without input. Uptime counts delivered ticks and can drift from wall time.
+- [switch.asm](kernel/switch.asm) saves the interrupted task's registers on its stack. The CPU already saved the return address and flags. After the scheduler selects a stack, the assembly restores registers and executes `iretq` to resume the selected task.
+- [scheduler.h](kernel/scheduler.h) rotates between the shell and two workers, each with its own stack. Neither worker voluntarily gives up the CPU. The shell can still read input because the timer interrupts them. At the deadline, only the shell runs again.
+
+The two workers are fixed kernel routines that increment counters. They share the kernel address space and run with full privileges. The shell still handles keyboard decoding and terminal work together. Only general-purpose registers are saved, so kernel code must keep using `-mgeneral-regs-only`.
 
 ## Build and test
 
@@ -65,7 +75,7 @@ wsl -d Ubuntu -- bash build.sh test
 wsl -d Ubuntu -- bash build.sh test-desktop
 ```
 
-The [shell test](boot/test.py) checks VGA text, keyboard input, page reuse, disk activity and persistence across two boots. The [viewer test](boot/desktop.py) checks selection through the keyboard, framebuffer and mouse.
+The [shell test](boot/test.py) checks VGA text, keyboard input, page reuse, timer progress, worker preemption, disk activity and persistence across two boots. The [viewer test](boot/desktop.py) checks selection through the keyboard, framebuffer and mouse.
 
 ## Linux reference build
 
